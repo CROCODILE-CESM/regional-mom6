@@ -46,13 +46,16 @@ def interpolate_and_fill_seawifs(
     xarray.Dataset
         A dataset containing the interpolated and filled chlorophyll concentration with
         appropriate global attributes and coordinate variables.
+
+    Notes
+    -----
+    Any grid works, rotated or projected included: the field is written on the
+    model grid, which MOM6 reads by index. On a grid that isn't rectangular in
+    lat/lon, the 1-D ``LON`` and ``LAT`` axes are nominal labels.
     """
     if grid.name is None:
         grid.name = "UnknownGridName"
 
-    assert (
-        grid.is_rectangular()
-    ), "This function currently only supports rectangular grids."
     ocn_mask = topo.tmask
     ocn_nj, ocn_ni = ocn_mask.shape
     src_nc = xr.open_dataset(processed_seawifs_path)
