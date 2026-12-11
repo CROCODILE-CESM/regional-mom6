@@ -155,6 +155,20 @@ def test_setup_chl(simple_experiment, small_seawifs_path):
     assert np.all(chl_a.values < 100.0)
 
 
+def test_chl_on_rotated_grid(small_seawifs_path, tmp_path):
+    """A grid that isn't rectangular in lat/lon gets a filled field too."""
+    grid = Grid.from_center(30.0, -60.0, 100e3, 60e3, 5e3, angle_deg=30, name="rot")
+    topo = Topo(grid, min_depth=10.0, git=False)
+    topo.set_flat(1000.0)
+
+    chl_a = interpolate_and_fill_seawifs(
+        grid, topo, small_seawifs_path, output_path=tmp_path / "chl.nc"
+    )["CHL_A"]
+
+    assert chl_a.shape == (12, grid.ny, grid.nx)
+    assert np.all(np.isfinite(chl_a.values)) and np.all(chl_a.values > 0.0)
+
+
 @pytest.mark.parametrize(
     "calendar, expected_attr",
     [
