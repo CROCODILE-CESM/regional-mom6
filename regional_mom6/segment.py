@@ -1151,6 +1151,7 @@ class Segment:
                     / "weights"
                     / f"bilinear_tidal_elev_weights_{self.segment_name}.nc",
                     method=regridding_method,
+                    periodic=True,  # TPXO is global: wrap across its 0/360 seam
                 ),
                 "u": rgd.create_regridder(
                     tpxo_u[["lon", "lat", "uRe"]],
@@ -1159,6 +1160,7 @@ class Segment:
                     / "weights"
                     / f"bilinear_tidal_u_weights_{self.segment_name}.nc",
                     method=regridding_method,
+                    periodic=True,  # TPXO is global: wrap across its 0/360 seam
                 ),
                 "v": rgd.create_regridder(
                     tpxo_v[["lon", "lat", "vRe"]],
@@ -1167,6 +1169,7 @@ class Segment:
                     / "weights"
                     / f"bilinear_tidal_v_weights_{self.segment_name}.nc",
                     method=regridding_method,
+                    periodic=True,  # TPXO is global: wrap across its 0/360 seam
                 ),
             }
         self._tidal_regridders = regridders
