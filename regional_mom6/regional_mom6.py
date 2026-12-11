@@ -113,6 +113,9 @@ def prepare_tpxo_tidal_forcing(
         tpxo_velocity_filepath: Filepath to the TPXO velocity product. Generally of the form ``u_tidalversion.nc``
         tidal_constituents (list of str): Tidal constituents to include, e.g. ``["M2"]``.
 
+    TPXO stores its fields as (nx, ny). They are returned as (ny, nx), since
+    xESMF takes the last dimension as x, the one ``periodic`` wraps.
+
     Returns:
         tuple of xarray.Dataset: ``(tpxo_h, tpxo_u, tpxo_v)``, each with real/
         imaginary complex amplitude-phase components (``hRe``/``hIm``,
@@ -123,6 +126,7 @@ def prepare_tpxo_tidal_forcing(
         xr.open_dataset(Path(tpxo_elevation_filepath))
         .rename({"lon_z": "lon", "lat_z": "lat", "nc": "constituent"})
         .isel(constituent=convert_to_tpxo_tidal_constituents(tidal_constituents))
+        .transpose(..., "ny", "nx")
     )
     h = tpxo_h["ha"] * np.exp(-1j * np.radians(tpxo_h["hp"]))
     tpxo_h["hRe"] = np.real(h)
@@ -132,6 +136,7 @@ def prepare_tpxo_tidal_forcing(
         xr.open_dataset(Path(tpxo_velocity_filepath))
         .rename({"lon_u": "lon", "lat_u": "lat", "nc": "constituent"})
         .isel(constituent=convert_to_tpxo_tidal_constituents(tidal_constituents))
+        .transpose(..., "ny", "nx")
     )
     tpxo_u["ua"] *= 0.01  # convert to m/s
     u = tpxo_u["ua"] * np.exp(-1j * np.radians(tpxo_u["up"]))
@@ -142,6 +147,7 @@ def prepare_tpxo_tidal_forcing(
         xr.open_dataset(Path(tpxo_velocity_filepath))
         .rename({"lon_v": "lon", "lat_v": "lat", "nc": "constituent"})
         .isel(constituent=convert_to_tpxo_tidal_constituents(tidal_constituents))
+        .transpose(..., "ny", "nx")
     )
     tpxo_v["va"] *= 0.01  # convert to m/s
     v = tpxo_v["va"] * np.exp(-1j * np.radians(tpxo_v["vp"]))

@@ -3,6 +3,9 @@ import os
 import pytest
 import xarray as xr
 import numpy as np
+from mom6_forge.grid import Grid
+from regional_mom6.regional_mom6 import prepare_tpxo_tidal_forcing
+from regional_mom6.segment import Segment
 
 
 @pytest.fixture(scope="module")
@@ -159,3 +162,37 @@ def test_tides(dummy_tidal_data, tmp_path):
         tmp_path / "h_fake_tidal_data.nc",
         tmp_path / "u_fake_tidal_data.nc",
     )
+
+
+def test_tides_across_the_tpxo_seam(tmp_path):
+    """A west boundary between TPXO's last and first columns gets the tide, not
+    zeros: TPXO has no column at 0 deg, so the regridders must wrap."""
+    nx, ny = 180, 90  # 2 deg, lon 2..360 like TPXO's own grid
+    lon = np.broadcast_to(2.0 * (np.arange(nx) + 1.0)[:, None], (nx, ny))
+    lat = np.broadcast_to(-89.0 + 2.0 * np.arange(ny)[None, :], (nx, ny))
+
+    def field(value):
+        return ("nc", "nx", "ny"), np.full((1, nx, ny), value)
+
+    def coords(*names):
+        return {name: (("nx", "ny"), lon if "lon" in name else lat) for name in names}
+
+    xr.Dataset(
+        {"ha": field(0.5), "hp": field(40.0)}, coords=coords("lon_z", "lat_z")
+    ).to_netcdf(tmp_path / "h.nc")
+    xr.Dataset(
+        {"ua": field(10.0), "up": field(20.0), "va": field(6.0), "vp": field(110.0)},
+        coords=coords("lon_u", "lat_u", "lon_v", "lat_v"),
+    ).to_netcdf(tmp_path / "u.nc")
+
+    h, u, v = prepare_tpxo_tidal_forcing(tmp_path / "h.nc", tmp_path / "u.nc", ["M2"])
+    grid = Grid(
+        lenx=1.0, leny=1.0, resolution=0.1, xstart=0.5, ystart=-4.0, name="seam"
+    )
+    segment = Segment.cardinal(grid.supergrid.to_ds(), "west", "segment_001")
+    segment.regrid_tides(v, u, h, None, tmp_path, "2020-01-01")
+
+    zamp = xr.open_dataset(tmp_path / "tz_segment_001.nc")["zamp_segment_001"]
+    uamp = xr.open_dataset(tmp_path / "tu_segment_001.nc")["uamp_segment_001"]
+    assert np.allclose(zamp, 0.5)
+    assert np.allclose(uamp, 0.1)
